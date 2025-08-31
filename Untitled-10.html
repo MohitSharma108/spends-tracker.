@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>💰 Spends Tracker</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      color: white;
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(120deg, #0f2027, #203a43, #2c5364);
+      background-size: 300% 300%;
+      animation: bgMove 20s ease infinite;
+    }
+
+    @keyframes bgMove {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .blobs {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      top: 0;
+      left: 0;
+      z-index: 0;
+    }
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.7;
+      animation: blobMove 20s infinite alternate ease-in-out;
+    }
+    .blob:nth-child(1) { width: 400px; height: 400px; background: #ff4b1f; top: 10%; left: 20%; animation-duration: 25s; }
+    .blob:nth-child(2) { width: 500px; height: 500px; background: #1fddff; top: 40%; left: 60%; animation-duration: 30s; }
+    .blob:nth-child(3) { width: 350px; height: 350px; background: #9b59b6; top: 70%; left: 30%; animation-duration: 35s; }
+
+    @keyframes blobMove {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(100px, -150px) scale(1.2); }
+      100% { transform: translate(-150px, 100px) scale(0.9); }
+    }
+
+    header { text-align: center; font-size: 32px; font-weight: bold; margin-bottom: 20px; }
+
+    .balance-section {
+      text-align: center;
+      margin: 15px;
+      font-size: 20px;
+      transition: all 0.3s ease;
+    }
+    .glow { animation: glowEffect 0.6s ease; }
+    @keyframes glowEffect {
+      0% { text-shadow: 0 0 15px yellow; transform: scale(1.05); }
+      100% { text-shadow: none; transform: scale(1); }
+    }
+
+    button {
+      padding: 10px 16px;
+      margin: 5px;
+      border: none;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.2);
+      backdrop-filter: blur(8px);
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: rgba(255,255,255,0.35);
+      transform: scale(1.05);
+    }
+
+    .container {
+      width: 90%;
+      max-width: 500px;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(20px);
+      padding: 20px;
+      border-radius: 20px;
+      position: relative;
+      z-index: 2;
+      box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    }
+
+    input {
+      width: 80%;
+      padding: 10px;
+      margin: 5px;
+      border-radius: 8px;
+      border: none;
+      font-size: 14px;
+    }
+
+    /* Scrollable history */
+    #records {
+      list-style-type: none;
+      padding: 0;
+      max-height: 200px;
+      overflow-y: auto;
+      margin: 0;
+    }
+    #records::-webkit-scrollbar { width: 6px; }
+    #records::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 3px; }
+    #records::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
+
+    li {
+      padding: 10px;
+      margin: 5px 0;
+      border-radius: 8px;
+      opacity: 0;
+      transform: translateX(-20px);
+      animation: slideIn 0.5s forwards;
+    }
+    li.deposit { background: rgba(0,255,0,0.2); }
+    li.spend { background: rgba(255,0,0,0.2); }
+    @keyframes slideIn { to { opacity: 1; transform: translateX(0); } }
+    .timestamp { font-size: 12px; opacity: 0.7; }
+  </style>
+</head>
+<body>
+  <div class="blobs">
+    <div class="blob"></div>
+    <div class="blob"></div>
+    <div class="blob"></div>
+  </div>
+
+  <div class="container">
+    <header>💰 Spends Tracker</header>
+    
+    <div class="balance-section" id="balanceSection">
+      <span id="totalBalance">Total Balance: ₹0</span>
+      <button onclick="editBalance()">Edit Balance</button>
+      <button onclick="resetData()">Reset</button>
+    </div>
+
+    <h3>Add Transaction</h3>
+    <input type="number" id="amount" placeholder="Enter amount">
+    <button onclick="deposit()">Deposit</button>
+    <button onclick="spend()">Spend</button>
+
+    <h3>Previous Records</h3>
+    <ul id="records"></ul>
+  </div>
+
+  <script>
+    let totalBalance = 0;
+    let records = [];
+
+    window.onload = function() {
+      let savedBalance = localStorage.getItem("totalBalance");
+      let savedRecords = localStorage.getItem("records");
+
+      if (savedBalance !== null) totalBalance = parseFloat(savedBalance);
+      if (savedRecords !== null) records = JSON.parse(savedRecords);
+
+      updateUI();
+    }
+
+    function saveData() {
+      localStorage.setItem("totalBalance", totalBalance);
+      localStorage.setItem("records", JSON.stringify(records));
+    }
+
+    function updateBalanceDisplay() {
+      let balanceElem = document.getElementById('totalBalance');
+      let balanceSection = document.getElementById('balanceSection');
+      balanceElem.innerText = `Total Balance: ₹${totalBalance}`;
+      balanceSection.classList.add("glow");
+      setTimeout(() => balanceSection.classList.remove("glow"), 600);
+    }
+
+    function deposit() {
+      let amt = parseFloat(document.getElementById('amount').value);
+      if (!isNaN(amt) && amt > 0) {
+        totalBalance += amt;
+        records.push({ text: `Deposited ₹${amt}`, type: 'deposit', time: getCurrentTime() });
+        updateUI();
+        saveData();
+      }
+      document.getElementById('amount').value = '';
+    }
+
+    function spend() {
+      let amt = parseFloat(document.getElementById('amount').value);
+      if (!isNaN(amt) && amt > 0) {
+        totalBalance -= amt;
+        records.push({ text: `Spent ₹${amt}`, type: 'spend', time: getCurrentTime() });
+        updateUI();
+        saveData();
+      }
+      document.getElementById('amount').value = '';
+    }
+
+    function editBalance() {
+      let newBalance = prompt("Enter new total balance:", totalBalance);
+      if (newBalance !== null && !isNaN(parseFloat(newBalance))) {
+        totalBalance = parseFloat(newBalance);
+        records.push({ text: `Balance manually set to ₹${totalBalance}`, type: 'deposit', time: getCurrentTime() });
+        updateUI();
+        saveData();
+      }
+    }
+
+    function resetData() {
+      if (confirm("Are you sure you want to clear all history and reset balance?")) {
+        totalBalance = 0;
+        records = [];
+        saveData();
+        updateUI();
+      }
+    }
+
+    function getCurrentTime() {
+      let now = new Date();
+      return now.toLocaleString();
+    }
+
+    function updateUI() {
+      updateBalanceDisplay();
+      let recordList = document.getElementById('records');
+      recordList.innerHTML = '';
+      records.slice().reverse().forEach(record => {
+        let li = document.createElement('li');
+        li.innerHTML = `${record.text} <div class="timestamp">${record.time}</div>`;
+        li.classList.add(record.type);
+        recordList.appendChild(li);
+      });
+    }
+
+    updateBalanceDisplay();
+  </script>
+</body>
+</html>
